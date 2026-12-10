@@ -158,14 +158,14 @@ def find_program(name):
         name_path = os.path.abspath(os.path.join(path, name))
         if os.path.islink(name_path):
             # Resolve symbolic link and substitute
-            link_path = os.readlink(path)
+            link_path = os.readlink(name_path)
             if os.path.isabs(link_path):
                 # Absolute path
                 name_path = link_path
             else:
                 # Relative path
                 name_path = os.path.normpath(
-                    os.path.join(os.path.dirname(path), link_path))
+                    os.path.join(os.path.dirname(name_path), link_path))
         if os.path.isfile(name_path) and bool(os.lstat(name_path).st_mode & stat.S_IXUSR):
             return name_path
     return None

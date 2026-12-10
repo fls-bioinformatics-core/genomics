@@ -218,6 +218,10 @@ class TestFindProgram(unittest.TestCase):
     Unit tests for find_program function
     """
     def setUp(self):
+        # Make a temporary directory
+        self.tmp_dir = tempfile.mkdtemp()
+        # Store initial PATH
+        self.path = os.environ["PATH"]
         # Try and locate 'ls'
         # Can be in different locations for different OSes
         self.ls = None
@@ -228,6 +232,12 @@ class TestFindProgram(unittest.TestCase):
                 break
         if self.ls is None:
             self.fail("unable to locate ls program for test")
+
+    def tearDown(self):
+        # Reset PATH
+        os.environ["PATH"] = self.path
+        # Remove temporary directory
+        shutil.rmtree(self.tmp_dir)
 
     def test_find_program_that_exists(self):
         """
@@ -241,12 +251,23 @@ class TestFindProgram(unittest.TestCase):
         """
         self.assertEqual(find_program(self.ls), self.ls)
 
-    def test_dont_find_program_that_does_exist(self):
+    def test_dont_find_program_that_doesnt_exist(self):
         """
         utils.os.find_program: can't find program that doesn't exist
         """
         self.assertEqual(find_program('/this/doesnt/exist/ls'), None)
 
+    def test_find_program_from_symlink(self):
+        """
+        utils.os.find_program: find a program that is symlinked
+        """
+        # Make symlink to 'ls' in temporary directory
+        mklink(self.ls, os.path.join(self.tmp_dir, "ls"))
+        # Check canonical version is found
+        self.assertEqual(find_program('ls'), self.ls)
+        # Prepend temporary directory to PATH and check again
+        os.environ["PATH"] = self.tmp_dir + ":" + os.environ["PATH"]
+        self.assertEqual(find_program('ls'), self.ls)
 
 class TestWalkFunction(unittest.TestCase):
     """
@@ -335,7 +356,7 @@ class TestLinksFunction(unittest.TestCase):
 
 
 class TestListDirsFunction(unittest.TestCase):
-    """T
+    """
     Tests for the list_dirs function
     """
     def setUp(self):
