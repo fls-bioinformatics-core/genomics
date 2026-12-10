@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 #
 #     sam2soap.py: convert from SAM to SOAP format
-#     Copyright (C) University of Manchester 2012-2021 Peter Briggs, Casey Bergman
+#     Copyright (C) University of Manchester 2012-2026 Peter Briggs, Casey Bergman
 #
 
 """
@@ -18,13 +18,9 @@ SOAP format specification: http://soap.genomics.org.cn/soap1/#Formatofoutput
 # Import modules that this module depends on
 #######################################################################
 
-from builtins import str
 import sys
-import os
-import io
 import logging
 import argparse
-from builtins import range
 from .. import get_version
 
 #######################################################################
@@ -458,13 +454,13 @@ def main():
     # Determine source of SAM data
     if args.samfile:
         # Read from file
-        samfile = io.open(args.samfile,'rt')
+        samfile = open(args.samfile,'rt')
     else:
         # Read from stdin
         samfile = sys.stdin
     # Determine output target
     if args.soapfile:
-        soapfile = io.open(args.soapfile,'wt')
+        soapfile = open(args.soapfile,'wt')
     else:
         soapfile = sys.stdout
     # Process the SAM data
