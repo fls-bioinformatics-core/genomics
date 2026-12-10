@@ -30,14 +30,17 @@ from ..io.tabular import  TabFile
 from ..io.xls import ColumnRange
 from ..io.xls import XLSStyle
 from ..io.xls import XLSWorkBook
-# Legacy modules
-from ..simple_xls import Limits
-from ..simple_xls import XLSLimits
-from ..simple_xls import XLSXLimits
+from ..io.xls import XLSXLimits
 from .. import get_version
 # Configure logging output
 import logging
 logging.basicConfig(format="%(levelname)s %(message)s")
+
+#######################################################################
+# Constants
+#######################################################################
+
+SUPPORTED_FORMATS = ("xlsx")
 
 #######################################################################
 # Classes
@@ -292,16 +295,16 @@ def xls_for_macs2(macs_xls,row_limit=None,cell_char_limit=None):
 
     # Maximum number of rows per data sheet
     if row_limit is None:
-        row_limit = Limits.MAX_NUMBER_ROWS_PER_WORKSHEET
+        row_limit = XLSXLimits.MAX_NUMBER_ROWS_PER_WORKSHEET
     if len(macs_xls.data) > row_limit:
         logging.warning("Data will be split over multiple worksheets on output")
 
     # Maximum number of characters per cell
     if cell_char_limit is None:
-        cell_char_limit = Limits.MAX_LEN_WORKSHEET_CELL_VALUE
+        cell_char_limit = XLSXLimits.MAX_LEN_WORKSHEET_CELL_VALUE
 
     # Maximum length of a data sheet title
-    sheet_title_limit = Limits.MAX_LEN_WORKSHEET_TITLE
+    sheet_title_limit = XLSXLimits.MAX_LEN_WORKSHEET_TITLE
 
     # Legend descriptions for all possible columns
     legends_text = { 'order': "Sorting order FE",
@@ -493,12 +496,13 @@ def make_macs2_xls(macs_file,xls_out,xls_format="xlsx",bed_out=None):
       macs_file: output .xls file from MACS peak caller
       xls_out: name to write output XLS spreadsheet file to
       xls_format: optional, specify the XLS output format
-        (either 'xls' or 'xlsx'; default is 'xlsx')
+        (only formats defined in SUPPORTED_FORMATS are
+        recognised; default is 'xlsx')
       bed_out: optional, name to write output BED file to
     
     """
     # Check requested XLS format
-    if xls_format not in ('xls','xlsx'):
+    if xls_format not in SUPPORTED_FORMATS:
         raise Exception("Unrecognised XLS format: %s" % xls_format)
 
     # Load the data from the file
@@ -515,24 +519,18 @@ def make_macs2_xls(macs_file,xls_out,xls_format="xlsx",bed_out=None):
             print("MACS was run with --broad option")
 
     # Create XLS file
-    print("Generating XLS file")
+    print("Generating XLSX file")
     if xls_format == "xlsx":
         xls_max_rows = XLSXLimits.MAX_NUMBER_ROWS_PER_WORKSHEET
         xls_cell_width = XLSXLimits.MAX_LEN_WORKSHEET_CELL_VALUE
-    elif xls_format == "xls":
-        xls_max_rows = XLSLimits.MAX_NUMBER_ROWS_PER_WORKSHEET
-        xls_cell_width = XLSLimits.MAX_LEN_WORKSHEET_CELL_VALUE
     try:
         xls = xls_for_macs2(macs_xls,
                             row_limit=xls_max_rows,
                             cell_char_limit=xls_cell_width)
     except Exception as ex:
-        logging.error("failed to convert to XLS: %s" % ex)
+        logging.error("failed to convert to XLSX: %s" % ex)
         sys.exit(1)
-    if xls_format == "xlsx":
-        xls.save_as_xlsx(xls_out)
-    elif xls_format == "xls":
-        xls.save_as_xls(xls_out)
+    xls.save(xls_out)
 
     # Create BED file
     if bed_out is not None:
@@ -556,10 +554,6 @@ def main():
                                 "'XLS_<MACS2_XLS>.xls(x)').")
     p.add_argument('--version',action='version',
                    version="%(prog)s "+get_version())
-    p.add_argument("-f","--format",
-                   action="store",dest="xls_format",default="xlsx",
-                   help="specify the output Excel spreadsheet format; must be "
-                   "one of 'xlsx' or 'xls' (default is 'xlsx')")
     p.add_argument("-b","--bed",
                    action="store_true",dest="bed",
                    help="write an additional TSV file with chrom, "
@@ -569,13 +563,17 @@ def main():
                    help="output '.xls' file from MACS2")
     p.add_argument('xls_out',metavar="XLS_OUT",nargs='?',
                    help="name to use for the output file (default is "
-                   "'XLS_<MACS2_XLS>.xls(x)')")
+                   "'XLS_<MACS2_XLS>.xlsx')")
+    p.add_argument("-f","--format",
+                   action="store",dest="xls_format",default="xlsx",
+                   help="specify the output Excel spreadsheet format; must be "
+                   "one of %s (default is 'xlsx')" % ','.join(SUPPORTED_FORMATS))
     args = p.parse_args()
     # Get input file name
     macs_in = args.macs2_xls
     # Get output Excel format
     xls_format = str(args.xls_format).lower()
-    if xls_format not in ('xls','xlsx'):
+    if xls_format not in SUPPORTED_FORMATS:
         p.error("Unrecognised Excel format: %s" % xls_format)
     # Report version
     print("%s %s" % (os.path.basename(sys.argv[0]),get_version()))
@@ -585,7 +583,7 @@ def main():
         xls_out = args.xls_out
     else:
         # MACS output file might already have an .xls extension
-        # but we'll add an explicit .xls extension
+        # but we'll add an explicit .xlsx extension
         xls_out = "XLS_"+os.path.splitext(os.path.basename(macs_in))[0]+\
                   "."+xls_format
     # Also generate BED file?
