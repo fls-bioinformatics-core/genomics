@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 #
 #     bowtie_mapping_stats.py: write Bowtie mapping stats to a spreadsheet
-#     Copyright (C) University of Manchester 2011-2021 Peter Briggs
+#     Copyright (C) University of Manchester 2011-2026 Peter Briggs
 #
 
 """
@@ -81,11 +81,11 @@ import glob
 # Set default logging level and output
 import logging
 logging.basicConfig(format='%(levelname)s: %(message)s')
-from ..simple_xls import XLSWorkBook
-from ..simple_xls import XLSStyle
-from ..simple_xls import cell
-from ..simple_xls import column_integer_to_index
-from ..simple_xls import NumberFormats
+from ..io.xls import XLSWorkBook
+from ..io.xls import XLSStyle
+from ..io.xls import cell
+from ..io.xls import column_integer_to_index
+from ..io.xls import NumberFormats
 from .. import get_version
 
 #######################################################################
