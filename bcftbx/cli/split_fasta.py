@@ -17,7 +17,6 @@ containing sequences for a single chromosome.
 
 import sys
 import os
-import io
 import argparse
 from ..io.fasta import FastaChromIterator
 from .. import get_version

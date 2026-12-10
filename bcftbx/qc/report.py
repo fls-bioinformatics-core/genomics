@@ -19,16 +19,20 @@ Utilities for generating reports for NGS QC pipeline runs.
 #######################################################################
 
 import os
-import io
 import glob
 import zipfile
 import time
 import logging
-from .. import TabFile
-from .. import Pipeline
-from .. import utils
-from .. import htmlpagewriter
-from .. import FASTQFile
+from .pipeline import get_solid_data_files
+from .pipeline import get_solid_paired_end_files
+from .pipeline import get_fastq_files
+from .pipeline import get_fastq_gz_files
+from ..io.html import HTMLWriter
+from ..io.html import PNGBase64Encoder
+from ..io.fastq import FastqIterator
+from ..io.tabular import TabFile
+from ..utils.path import strip_ext
+from ..utils.path import rootname
 from .. import get_version
 
 #######################################################################
@@ -141,7 +145,7 @@ class QCReporter:
 
     @property
     def html(self):
-        """Return HTMLPageWriter instance for the report
+        """Return HTMLWriter instance for the report
         """
         return self.__html
 
@@ -170,13 +174,13 @@ class QCReporter:
         """
         primary_data = None
         if self.data_format == 'solid':
-            finder = Pipeline.GetSolidDataFiles
+            finder = get_solid_data_files
         elif self.data_format == 'solid_paired_end':
-            finder = Pipeline.GetSolidPairedEndFiles
+            finder = get_solid_paired_end_files
         elif self.data_format == 'fastq':
-            finder = Pipeline.GetFastqFiles
+            finder = get_fastq_files
         elif self.data_format == 'fastqgz':
-            finder = Pipeline.GetFastqGzFiles
+            finder = get_fastq_gz_files
         else:
             # Unrecognised data format
             raise QCReporterError("Unrecognised data type '%s'" %
@@ -196,10 +200,10 @@ class QCReporter:
         return primary_data
 
     def __init_html(self):
-        """Internal: initialise and populate the HTMLPageWriter
+        """Internal: initialise and populate the HTMLWriter
         """
         # Set up HTML document
-        html = htmlpagewriter.HTMLPageWriter("%s/%s: QC report" % (self.run,self.name))
+        html = HTMLWriter("%s/%s: QC report" % (self.run,self.name))
         # Title
         html.add("<h1>%s/%s: QC report</h1>" % (self.run,self.name))
         # Info on reporter version and date
@@ -410,7 +414,7 @@ class QCSample:
     def addProgramInfo(self,programs):
         """Collect program information from 'programs' file
         """
-        fp = io.open(programs,'rt')
+        fp = open(programs,'rt')
         for line in fp:
             if not line.startswith('#'):
                 # Programs file is tab-delimited: name/version/path
@@ -448,7 +452,7 @@ class QCSample:
         """Write HTML code reporting the fastq screens
 
         Arguments:
-          html: HTMLPageWriter instance to add the generated HTML to
+          html: HTMLWriter instance to add the generated HTML to
           inline_pngs: if set True then embed the PNG images as base64
             encoded data; otherwise link to the original image file
         """
@@ -468,7 +472,7 @@ class QCSample:
                 # Add Images
                 if inline_pngs:
                     pngdata = "data:image/png;base64," + \
-                        htmlpagewriter.PNGBase64Encoder().encodePNG(
+                        PNGBase64Encoder().encodePNG(
                             os.path.join(self.qc_dir,s))
                 else:
                     pngdata = os.path.join(qc_dir,s)
@@ -485,7 +489,7 @@ class QCSample:
         """Write HTML code reporting the boxplots
 
         Arguments:
-          html: HTMLPageWriter instance to add the generated HTML to
+          html: HTMLWriter instance to add the generated HTML to
           inline_pngs: if set True then embed the PNG images as base64
             encoded data; otherwise link to the original image file
         """
@@ -509,7 +513,7 @@ class QCSample:
                 # Add images
                 if inline_pngs:
                     pngdata = "data:image/png;base64," + \
-                        htmlpagewriter.PNGBase64Encoder().encodePNG(
+                        PNGBase64Encoder().encodePNG(
                             os.path.join(self.qc_dir,b))
                 else:
                     pngdata = os.path.join(self.qc_dir,b)
@@ -523,7 +527,7 @@ class QCSample:
         """Write HTML code reporting the results from FastQC
 
         Arguments:
-          html: HTMLPageWriter instance to add the generated HTML to
+          html: HTMLWriter instance to add the generated HTML to
         """
         html.add("<h3>FastQC</h3>")
         # Relative path to qc dir
@@ -536,10 +540,10 @@ class QCSample:
             quality_plot_link = fastqc_report + "#M1"
             if inline_pngs:
                 pngdata = "data:image/png;base64," + \
-                    htmlpagewriter.PNGBase64Encoder().encodePNG(os.path.join(self.qc_dir,
-                                                                             self.__fastqc,
-                                                                             'Images',
-                                                                             'per_base_quality.png'))
+                    PNGBase64Encoder().encodePNG(os.path.join(self.qc_dir,
+                                                              self.__fastqc,
+                                                              'Images',
+                                                              'per_base_quality.png'))
             else:
                 pngdata = os.path.join(qc_dir,
                                        self.__fastqc,
@@ -554,7 +558,7 @@ class QCSample:
                 html.add("<table class='fastqc_summary summary'>")
                 html.add("<tr><th>FastQC test</th><th>Outcome</th></tr>")
                 test_id = 0
-                for line in io.open(fastqc_summary,'rt'):
+                for line in open(fastqc_summary,'rt'):
                     fields = line.split('\t')
                     test_name = fields[1]
                     test_link = fastqc_report + "#M%d" % test_id
@@ -658,10 +662,10 @@ class IlluminaQCReporter(QCReporter):
             self.addSample(IlluminaQCSample(sample,self.qc_dir,
                                             fastq=fq))
         # Summarise data from fastqc
-        self.__stats = TabFile.TabFile(column_names=('Sample',
-                                                     'Reads',
-                                                     'FastQC Failures',
-                                                     'FastQC Warnings'))
+        self.__stats = TabFile(column_names=['Sample',
+                                             'Reads',
+                                             'FastQC Failures',
+                                             'FastQC Warnings'])
         for sample in self.samples:
             self.__stats.append(data=(sample.name,))
             if sample.fastqc:
@@ -670,7 +674,7 @@ class IlluminaQCReporter(QCReporter):
                 #Total Sequences	25706792
                 fastqc_data_file = os.path.join(self.qc_dir,sample.fastqc,"fastqc_data.txt")
                 reads = '?'
-                for line in io.open(fastqc_data_file,'rt'):
+                for line in open(fastqc_data_file,'rt'):
                     if line.startswith('Total Sequences'):
                         reads = line.split('\t')[1]
                         break
@@ -683,7 +687,7 @@ class IlluminaQCReporter(QCReporter):
                 summary_file = os.path.join(self.qc_dir,sample.fastqc,"summary.txt")
                 fastqc_failures = 0
                 fastqc_warnings = 0
-                for line in io.open(summary_file,'rt'):
+                for line in open(summary_file,'rt'):
                     status = line.split('\t')[0]
                     if status == 'WARN':
                         fastqc_warnings += 1
@@ -805,7 +809,7 @@ class IlluminaQCSample(QCSample):
 
         """
         is_empty = True
-        for r in FASTQFile.FastqIterator(self._fastq):
+        for r in FastqIterator(self._fastq):
             is_empty = False
             break
         return is_empty
@@ -927,17 +931,17 @@ class SolidQCReporter(QCReporter):
             print("Processing outputs for sample '%s'" % sample)
         # Filtering stats
         if stats_file and os.path.exists(stats_file):
-            self.__stats = TabFile.TabFile(stats_file,first_line_is_header=True)
+            self.__stats = TabFile(stats_file,first_line_is_header=True)
             # Fix sample names for paired-end data
             if self.__paired_end:
                 try:
                     for line in self.__stats: line['File'] = line['File'].replace('_paired','')
                 except KeyError:
                     logging.error("Failed to process stats file %s" % stats_file)
-                    self.__stats = TabFile.TabFile()
+                    self.__stats = TabFile()
         else:
             logging.error("Can't find stats file %s" % stats_file)
-            self.__stats = TabFile.TabFile()
+            self.__stats = TabFile()
         # Check on boxplots and screens
         for sample in self.samples:
             if self.__paired_end:
@@ -1181,10 +1185,10 @@ def strip_ngs_extensions(name):
     # First remove compression names
     strip_name = name
     for ext in ('.gz','.bz2'):
-        strip_name = utils.strip_ext(strip_name,ext)
+        strip_name = strip_ext(strip_name,ext)
     # Then remove bioinf extensions
     for ext in ('.fastq','.fq','.csfasta','.qual'):
-        strip_name = utils.strip_ext(strip_name,ext)
+        strip_name = strip_ext(strip_name,ext)
     return strip_name
 
 def is_program_info(name,f):
@@ -1195,7 +1199,7 @@ def is_program_info(name,f):
 
     """
     name_underscore = os.path.basename(strip_ngs_extensions(name))+'_'
-    name_dot = os.path.basename(utils.rootname(name))+'.'
+    name_dot = os.path.basename(rootname(name))+'.'
     if f.endswith('.programs') and \
        (f.startswith(name_dot) or f.startswith(name_underscore)):
         return True
@@ -1242,7 +1246,7 @@ def is_boxplot(name,f):
 
     """
     name_underscore = os.path.basename(strip_ngs_extensions(name))+'_'
-    name_dot = os.path.basename(utils.rootname(name))+'.'
+    name_dot = os.path.basename(rootname(name))+'.'
     if f.endswith('_boxplot.png'):
         if f.startswith(name_dot) or f.startswith(name_underscore):
             return True
@@ -1285,7 +1289,7 @@ def count_reads(csfasta_file):
     """
     if os.path.exists(csfasta_file):
         nlines = 0
-        with io.open(csfasta_file,'rt') as fp:
+        with open(csfasta_file,'rt') as fp:
             for line in fp:
                 if not line.startswith('#'): nlines += 1
         return nlines/2
