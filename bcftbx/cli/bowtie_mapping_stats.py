@@ -108,7 +108,7 @@ class BowtieMappingStats:
 
     To create an XLS file summarising the statistics:
 
-    >>> stats.xls('stats.xls')
+    >>> stats.xls('stats.xlsx')
 
     or to get the information as a tab-delimited file:
 
@@ -280,7 +280,7 @@ class BowtieMappingStats:
         # Finished
         if xls_out is not None:
             print("Writing statistics to XLS file %s" % xls_out)
-            wb.save_as_xls(xls_out)
+            wb.save(xls_out)
         return wb
 
     def tab_file(self,tab_file=None):
@@ -370,8 +370,8 @@ def main():
                    version="%(prog)s "+get_version())
     p.add_argument('-o',action="store",dest="stats_xls",metavar="xls_file",
                    default=None,
-                   help="specify name of the output XLS file (otherwise "
-                   "defaults to 'mapping_summary.xls').")
+                   help="specify name of the output XLSX file (otherwise "
+                   "defaults to 'mapping_summary.xlsx').")
     p.add_argument('-t',action="store_true",dest="tab_file",
                    default=False,
                    help="write data to tab-delimited file in addition to "
@@ -404,7 +404,7 @@ def main():
     if arguments.stats_xls is not None:
         xls_out = arguments.stats_xls
     else:
-        xls_out = "mapping_summary.xls"
+        xls_out = "mapping_summary.xlsx"
     if arguments.tab_file:
         tab_file = os.path.splitext(xls_out)[0] + ".txt"
     else:
