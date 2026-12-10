@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 #
 #     make_macs2_xls.py: Convert MACS output file to XLS(X) spreadsheet
-#     Copyright (C) University of Manchester 2013-2021 Peter Briggs, Ian Donaldson
+#     Copyright (C) University of Manchester 2013-2026 Peter Briggs, Ian Donaldson
 #
 
 """
@@ -23,22 +23,21 @@ output from MACS 2.0.10.
 # Imports
 #######################################################################
 
-from builtins import str
 import os
-import io
 import sys
 import argparse
-import logging
-# Configure logging output
-logging.basicConfig(format="%(levelname)s %(message)s")
-from ..TabFile import TabFile
+from ..io.tabular import  TabFile
+from ..io.xls import ColumnRange
+from ..io.xls import XLSStyle
+from ..io.xls import XLSWorkBook
+# Legacy modules
 from ..simple_xls import Limits
-from ..simple_xls import ColumnRange
 from ..simple_xls import XLSLimits
 from ..simple_xls import XLSXLimits
-from ..simple_xls import XLSStyle
-from ..simple_xls import XLSWorkBook
 from .. import get_version
+# Configure logging output
+import logging
+logging.basicConfig(format="%(levelname)s %(message)s")
 
 #######################################################################
 # Classes
@@ -108,7 +107,7 @@ class MacsXLS:
         self.__data = None
         # Open file, if necessary
         if fp is None:
-            fp = io.open(filen,'rt')
+            fp = open(filen,'rt')
         else:
             filen = None
         # Iterate over header lines
@@ -137,7 +136,7 @@ class MacsXLS:
                     self.__data = TabFile(column_names=columns)
                 else:
                     # Assume it's actual data and store it
-                    self.__data.append(tabdata="\t%s" % line)
+                    self.__data.append("\t%s" % line)
         # Close the file handle, if we opened it
         if filen is not None:
             fp.close()
@@ -445,7 +444,7 @@ def bed_for_macs2(macs_xls):
         chrom = line['chr']
         start = line['abs_summit'] - 100
         end = line['abs_summit'] + 100
-        bed.append(data=(chrom,start,end))
+        bed.append([chrom,start,end])
     return bed
 
 def chunk(line,chunksize,delimiter=None):
